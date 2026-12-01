@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "TreePatch": {
+      "title": "TreePatch",
+      "description": "Admin-managed additions, edits, or removals of family tree members merged onto the baseline family lineage.",
+      "type": "object",
+      "properties": {
+        "memberId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier of the family member node."
+        },
+        "action": {
+          "type": "string",
+          "enum": ["upsert", "delete"],
+          "description": "Whether this patch creates/updates a member or hides/deletes them."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Member display name in Arabic."
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Parent node ID, or empty string for root."
+        },
+        "branchTitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional branch or lineage title."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional biographical note."
+        },
+        "birthYear": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional birth year or Hijri date."
+        },
+        "isDeceased": {
+          "type": "boolean",
+          "description": "Optional indicator if member is deceased."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order among siblings."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who performed the update."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the update."
+        }
+      },
+      "required": ["memberId", "action", "name", "parentId", "updatedBy", "updatedAt"]
+    },
+    "FamilyNews": {
+      "title": "FamilyNews",
+      "description": "Family news, birth announcements, wedding invitations, and scheduled gatherings published solely by the admin.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180,
+          "description": "Headline of the news or event."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["birth", "wedding", "event", "general"],
+          "description": "News category."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 5000,
+          "description": "Full announcement body text."
+        },
+        "eventDate": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional scheduled event date (YYYY-MM-DD or Hijri text)."
+        },
+        "eventTime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional scheduled event time."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional venue or city."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400000,
+          "description": "Optional image URL or compressed thumbnail data URL."
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether the announcement is pinned at the top."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who published the item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["title", "category", "content", "isPinned", "authorUid", "createdAt", "updatedAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Request submitted by any family member to add a person to the tree or publish a family news item, pending admin review.",
+      "type": "object",
+      "properties": {
+        "requestType": {
+          "type": "string",
+          "enum": ["person", "news"],
+          "description": "Type of request."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Moderation status."
+        },
+        "submitterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Name of the family member submitting the request."
+        },
+        "submitterContact": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional phone or contact info visible only to admin."
+        },
+        "personName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Proposed new person name (when requestType is person)."
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Proposed parent node ID (when requestType is person)."
+        },
+        "parentName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Proposed parent display name."
+        },
+        "newsTitle": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Proposed news headline (when requestType is news)."
+        },
+        "newsCategory": {
+          "type": "string",
+          "enum": ["birth", "wedding", "event", "general"],
+          "description": "Proposed news category."
+        },
+        "details": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 3000,
+          "description": "Additional details, announcement text, or lineage notes."
+        },
+        "eventDate": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional event date."
+        },
+        "eventTime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional event time."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional location."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400000,
+          "description": "Optional photo URL or compressed thumbnail."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional decision note set by admin."
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Admin UID who reviewed the request."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when submitted."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when reviewed."
+        }
+      },
+      "required": ["requestType", "status", "submitterName", "details", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicit admin allowlist documents keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Verified email of the admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/treePatches/{patchId}": {
+      "schema": { "$ref": "#/entities/TreePatch" },
+      "description": "Publicly readable tree modifications managed exclusively by the family admin."
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/FamilyNews" },
+      "description": "Publicly readable family news, events, and announcements managed exclusively by the admin."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Family member requests to add a person or news item. Public create (pending only), admin-only read and moderation."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role documents readable only by admins."
+    }
+  }
+}

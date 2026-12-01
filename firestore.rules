@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'alwsws39@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation helpers
+    function isValidTreePatch(data) {
+      return data.keys().hasAll(['memberId', 'action', 'name', 'parentId', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'memberId', 'action', 'name', 'parentId', 'branchTitle',
+          'bio', 'birthYear', 'isDeceased', 'sortOrder', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.memberId)
+        && data.action in ['upsert', 'delete']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.parentId is string && data.parentId.size() <= 128
+        && (!('branchTitle' in data) || (data.branchTitle is string && data.branchTitle.size() <= 120))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
+        && (!('birthYear' in data) || (data.birthYear is string && data.birthYear.size() <= 30))
+        && (!('isDeceased' in data) || data.isDeceased is bool)
+        && (!('sortOrder' in data) || data.sortOrder is number)
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidNews(data) {
+      return data.keys().hasAll(['title', 'category', 'content', 'isPinned', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'category', 'content', 'eventDate', 'eventTime',
+          'location', 'imageUrl', 'isPinned', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 180
+        && data.category in ['birth', 'wedding', 'event', 'general']
+        && data.content is string && data.content.size() >= 2 && data.content.size() <= 5000
+        && (!('eventDate' in data) || (data.eventDate is string && data.eventDate.size() <= 40))
+        && (!('eventTime' in data) || (data.eventTime is string && data.eventTime.size() <= 40))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 200))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 400000))
+        && data.isPinned is bool
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSubmissionCreate(data) {
+      return data.keys().hasAll(['requestType', 'status', 'submitterName', 'details', 'createdAt'])
+        && data.keys().hasOnly([
+          'requestType', 'status', 'submitterName', 'submitterContact',
+          'personName', 'parentId', 'parentName', 'newsTitle', 'newsCategory',
+          'details', 'eventDate', 'eventTime', 'location', 'imageUrl', 'createdAt'
+        ])
+        && data.requestType in ['person', 'news']
+        && data.status == 'pending'
+        && data.submitterName is string && data.submitterName.size() >= 2 && data.submitterName.size() <= 120
+        && (!('submitterContact' in data) || (data.submitterContact is string && data.submitterContact.size() <= 120))
+        && (!('personName' in data) || (data.personName is string && data.personName.size() <= 100))
+        && (!('parentId' in data) || (data.parentId is string && data.parentId.size() <= 128))
+        && (!('parentName' in data) || (data.parentName is string && data.parentName.size() <= 120))
+        && (!('newsTitle' in data) || (data.newsTitle is string && data.newsTitle.size() <= 180))
+        && (!('newsCategory' in data) || data.newsCategory in ['birth', 'wedding', 'event', 'general'])
+        && data.details is string && data.details.size() >= 2 && data.details.size() <= 3000
+        && (!('eventDate' in data) || (data.eventDate is string && data.eventDate.size() <= 40))
+        && (!('eventTime' in data) || (data.eventTime is string && data.eventTime.size() <= 40))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 200))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 400000))
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidSubmissionModeration(data) {
+      return data.keys().hasAll(['requestType', 'status', 'submitterName', 'details', 'createdAt', 'reviewedBy', 'reviewedAt'])
+        && data.keys().hasOnly([
+          'requestType', 'status', 'submitterName', 'submitterContact',
+          'personName', 'parentId', 'parentName', 'newsTitle', 'newsCategory',
+          'details', 'eventDate', 'eventTime', 'location', 'imageUrl',
+          'adminNote', 'reviewedBy', 'createdAt', 'reviewedAt'
+        ])
+        && data.status in ['approved', 'rejected', 'pending']
+        && data.reviewedBy is string && data.reviewedBy == request.auth.uid && data.reviewedBy.size() <= 128
+        && data.reviewedAt is timestamp && data.reviewedAt == request.time
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500));
+    }
+
+    // Collection: treePatches (Public read, Admin-only write)
+    match /treePatches/{patchId} {
+      allow get: if isValidId(patchId);
+      allow list: if true;
+      allow create: if isValidId(patchId) && isAdmin() && isValidTreePatch(incoming()) && incoming().memberId == patchId;
+      allow update: if isValidId(patchId) && isAdmin() && isValidTreePatch(incoming())
+        && incoming().memberId == existing().memberId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'action', 'name', 'parentId', 'branchTitle', 'bio', 'birthYear', 'isDeceased', 'sortOrder', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(patchId) && isAdmin();
+    }
+
+    // Collection: news (Public read, Admin-only write)
+    match /news/{newsId} {
+      allow get: if isValidId(newsId);
+      allow list: if true;
+      allow create: if isValidId(newsId) && isAdmin() && isValidNews(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(newsId) && isAdmin() && isValidNews(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'content', 'eventDate', 'eventTime', 'location', 'imageUrl', 'isPinned', 'updatedAt'
+        ]);
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+
+    // Collection: submissions (Public create pending, Admin-only read/moderate/delete)
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(submissionId) && isValidSubmissionCreate(incoming());
+      allow update: if isValidId(submissionId) && isAdmin() && isValidSubmissionModeration(incoming())
+        && incoming().requestType == existing().requestType
+        && incoming().submitterName == existing().submitterName
+        && incoming().details == existing().details
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'reviewedAt']);
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    // Collection: admins (Admin-only read, no client self-promotion)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isAdmin();
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Connection check path
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}
