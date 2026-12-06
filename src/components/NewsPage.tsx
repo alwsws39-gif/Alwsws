@@ -54,13 +54,13 @@ export const NewsPage: React.FC<NewsPageProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[#E5DEC9]">
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-medium tracking-wide text-[#9A6B2F]">
-            صحيفة العائلة الرسمية · جميع الأخبار
+            صحيفة ملتقى قبيلة الوساوسة · جميع الأخبار
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1C1917] leading-snug">
-            أخبار ومناسبات عائلة الوسوس
+            أخبار ومناسبات ملتقى قبيلة الوساوسة
           </h1>
           <p className="text-sm sm:text-base text-[#57534E] leading-relaxed">
-            صفحة موحدة لعرض جميع أخبار العائلة وبشارات المواليد ودعوات الزواج ومواعيد الاجتماعات المعتمدة من الإدارة.
+            صفحة موحدة لعرض جميع أخبار القبيلة وبشارات المواليد ودعوات الزواج ومواعيد الاجتماعات المعتمدة من الإدارة.
           </p>
         </div>
 
@@ -121,7 +121,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               لا توجد أخبار منشورة حالياً
             </h3>
             <p className="text-sm text-[#57534E] leading-relaxed">
-              يتم نشر واعتماد الأخبار وبشارات المواليد ودعوات الزواج حصرياً من قبل إدارة العائلة، ويمكن لأي فرد إرسال خبر لمراجعته ونشره.
+              يتم نشر واعتماد الأخبار وبشارات المواليد ودعوات الزواج حصرياً من قبل إدارة الملتقى، ويمكن لأي فرد إرسال خبر لمراجعته ونشره.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

@@ -55,7 +55,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "description": "Admin UID who performed the update."
+          "description": "Admin identifier (e.g. 'pin_admin') who performed the update."
         },
         "updatedAt": {
           "type": "string",
@@ -67,7 +67,7 @@
     },
     "FamilyNews": {
       "title": "FamilyNews",
-      "description": "Family news, birth announcements, wedding invitations, and scheduled gatherings published solely by the admin.",
+      "description": "Tribe news, birth announcements, wedding invitations, and scheduled gatherings managed from the PIN-protected admin dashboard.",
       "type": "object",
       "properties": {
         "title": {
@@ -115,7 +115,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "description": "Admin UID who published the item."
+          "description": "Admin identifier who published the item."
         },
         "createdAt": {
           "type": "string",
@@ -132,7 +132,7 @@
     },
     "Submission": {
       "title": "Submission",
-      "description": "Request submitted by any family member to add a person to the tree or publish a family news item, pending admin review.",
+      "description": "Request submitted by any member to add a person to the tree or publish a news item, reviewed in the PIN-protected admin dashboard.",
       "type": "object",
       "properties": {
         "requestType": {
@@ -149,12 +149,12 @@
           "type": "string",
           "minLength": 2,
           "maxLength": 120,
-          "description": "Name of the family member submitting the request."
+          "description": "Name of the member submitting the request."
         },
         "submitterContact": {
           "type": "string",
           "maxLength": 120,
-          "description": "Optional phone or contact info visible only to admin."
+          "description": "Optional phone or contact info."
         },
         "personName": {
           "type": "string",
@@ -215,7 +215,7 @@
         "reviewedBy": {
           "type": "string",
           "maxLength": 128,
-          "description": "Admin UID who reviewed the request."
+          "description": "Admin identifier who reviewed the request."
         },
         "createdAt": {
           "type": "string",
@@ -232,13 +232,13 @@
     },
     "AdminUser": {
       "title": "AdminUser",
-      "description": "Explicit admin allowlist documents keyed by Firebase Auth UID.",
+      "description": "Legacy admin allowlist documents locked against client writes.",
       "type": "object",
       "properties": {
         "email": {
           "type": "string",
           "maxLength": 160,
-          "description": "Verified email of the admin."
+          "description": "Admin email."
         },
         "createdAt": {
           "type": "string",
@@ -252,19 +252,19 @@
   "firestore": {
     "/treePatches/{patchId}": {
       "schema": { "$ref": "#/entities/TreePatch" },
-      "description": "Publicly readable tree modifications managed exclusively by the family admin."
+      "description": "Publicly readable tree modifications managed from the PIN-protected admin dashboard."
     },
     "/news/{newsId}": {
       "schema": { "$ref": "#/entities/FamilyNews" },
-      "description": "Publicly readable family news, events, and announcements managed exclusively by the admin."
+      "description": "Publicly readable tribe news, events, and announcements managed from the PIN-protected admin dashboard."
     },
     "/submissions/{submissionId}": {
       "schema": { "$ref": "#/entities/Submission" },
-      "description": "Family member requests to add a person or news item. Public create (pending only), admin-only read and moderation."
+      "description": "Member requests to add a person or news item, created as pending and moderated via the PIN-protected admin dashboard."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Admin role documents readable only by admins."
+      "description": "Locked legacy admin documents."
     }
   }
 }

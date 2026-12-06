@@ -404,7 +404,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
             {tree.maxGeneration + 1} جيلاً
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1C1917] leading-snug">
-            شجرة عائلة الوسوس الفريدي الحربي
+            ملتقى قبيلة الوساوسة
           </h1>
           <p className="text-sm sm:text-base text-[#57534E] leading-relaxed">
             تبدأ الشجرة من الجد الأول الحربي، ثم راشد الفريدي، ثم عيد الوسوس. اضغط على أي اسم لإظهار أبنائه وفروعه مباشرة، أو ابحث عن أي اسم للوصول إلى سلسلة نسبه الكاملة.
@@ -738,7 +738,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
           <div className="bg-white border border-[#E5DEC9] rounded-xl w-full max-w-5xl h-[86vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E5DEC9]">
               <h3 className="font-display text-xl font-bold text-[#1C1917]">
-                اللوحة الأصلية لشجرة آل وسوس (PDF)
+                اللوحة الأصلية لشجرة قبيلة الوساوسة (PDF)
               </h3>
               <button
                 type="button"
@@ -750,7 +750,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
             </div>
             <iframe
               src="/assets/aistudio/____________7fa92fab.pdf"
-              title="المخطط الأصلي لشجرة العائلة"
+              title="المخطط الأصلي لشجرة ملتقى قبيلة الوساوسة"
               className="w-full flex-1 bg-[#FAF8F4]"
             />
           </div>

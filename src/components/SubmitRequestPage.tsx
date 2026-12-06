@@ -177,7 +177,7 @@ export const SubmitRequestPage: React.FC<SubmitRequestPageProps> = ({
     <section className="max-w-4xl mx-auto px-4 sm:px-8 py-8 space-y-6">
       <div className="space-y-2 pb-6 border-b border-[#E5DEC9]">
         <p className="text-xs font-medium tracking-wide text-[#9A6B2F]">
-          مشاركة أفراد العائلة · بوابة الطلبات
+          ملتقى قبيلة الوساوسة · بوابة الطلبات
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1C1917]">
           إرسال طلب إضافة فرد أو نشر خبر

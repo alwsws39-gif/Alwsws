@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { GitBranch, Inbox, KeyRound, Lock, Newspaper, Settings, TreePine, X } from 'lucide-react';
 import type { AdminSection } from './components/AdminDashboard';
@@ -9,8 +8,6 @@ import { NewsPage } from './components/NewsPage';
 import { SubmitRequestPage } from './components/SubmitRequestPage';
 import { buildMergedTree } from './data/treeStore';
 import {
-  ADMIN_EMAIL,
-  auth,
   db,
   handleFirestoreError,
   OperationType,
@@ -30,12 +27,11 @@ const LazyAdminDashboard = lazy(() =>
 
 type ActiveTab = 'tree' | 'news' | 'submit' | 'admin';
 
-const ADMIN_SECRET_PIN = '3885';
+const ADMIN_SECRET_PIN = '3888';
 const ADMIN_SESSION_KEY = 'alwaswas_admin_pin_unlocked';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('tree');
-  const [user, setUser] = useState<User | null>(null);
 
   const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(() => {
     try {
@@ -64,12 +60,6 @@ export default function App() {
   // Secret tap counter on brand mark (Method 1)
   const logoTapsRef = useRef<{ count: number; lastTs: number }>({ count: 0, lastTs: 0 });
 
-  const isAdmin = Boolean(
-    user &&
-      user.emailVerified &&
-      user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
-  );
-
   const unlockAdmin = () => {
     setIsPinUnlocked(true);
     try {
@@ -95,12 +85,6 @@ export default function App() {
     }
   };
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-    return () => unsub();
-  }, []);
 
   // Close PIN modal on Escape key
   useEffect(() => {
@@ -150,9 +134,9 @@ export default function App() {
     };
   }, []);
 
-  // Admin-gated listener for submissions
+  // Admin-gated listener for submissions (unlocked via secret PIN 3888)
   useEffect(() => {
-    if (!isAdmin) {
+    if (!isPinUnlocked) {
       setSubmissions([]);
       return;
     }
@@ -170,7 +154,7 @@ export default function App() {
     );
 
     return () => unsubSubs();
-  }, [isAdmin]);
+  }, [isPinUnlocked]);
 
   const mergedTree = useMemo(() => buildMergedTree(patches), [patches]);
 
@@ -279,7 +263,7 @@ export default function App() {
                 <TreePine className="w-4 h-4" />
               </span>
               <span className="font-display text-xl sm:text-2xl font-bold text-[#1C1917]">
-                شجرة الوسوس
+                ملتقى قبيلة الوساوسة
               </span>
             </button>
 
@@ -328,7 +312,7 @@ export default function App() {
               </button>
             </nav>
 
-            {/* Zone 3: Admin link shown ONLY after secret PIN 3885 is unlocked */}
+            {/* Zone 3: Admin link shown ONLY after secret PIN 3888 is unlocked */}
             {isPinUnlocked ? (
               <button
                 type="button"
@@ -341,7 +325,7 @@ export default function App() {
               >
                 <Settings className="w-4 h-4 text-[#9A6B2F]" />
                 <span>لوحة التحكم</span>
-                {isAdmin && pendingSubmissionsCount > 0 && (
+                {pendingSubmissionsCount > 0 && (
                   <span className="text-xs font-bold tabular-nums text-[#9A6B2F]">
                     ({pendingSubmissionsCount})
                   </span>
@@ -358,7 +342,7 @@ export default function App() {
           {activeTab === 'tree' && (
             <FamilyTreeView
               tree={mergedTree}
-              isAdmin={isAdmin && isPinUnlocked}
+              isAdmin={isPinUnlocked}
               onRequestAddPerson={openSubmitForPerson}
               onAdminEditMember={openAdminEditMember}
               onAdminAddChild={openAdminAddChild}
@@ -369,7 +353,7 @@ export default function App() {
             <NewsPage
               newsList={newsList}
               loading={newsLoading}
-              isAdmin={isAdmin && isPinUnlocked}
+              isAdmin={isPinUnlocked}
               onOpenSubmitNews={openSubmitForNews}
               onOpenAdminNews={openAdminForNews}
             />
@@ -392,8 +376,6 @@ export default function App() {
               }
             >
               <LazyAdminDashboard
-                user={user}
-                isAdmin={isAdmin}
                 tree={mergedTree}
                 patches={patches}
                 newsList={newsList}
@@ -411,7 +393,7 @@ export default function App() {
         <footer className="border-t border-[#E5DEC9] bg-[#F3EFE7]/60 py-6 mt-12">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#78716C]">
             <span>
-              المشجر الرسمي لعائلة الوسوس الفريدي الحربي · جميع الأسماء والفروع محفوظة من الجد الأول
+              ملتقى قبيلة الوساوسة · جميع الأسماء والفروع محفوظة من الجد الأول
             </span>
             <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-12">
               <span>
@@ -437,7 +419,7 @@ export default function App() {
           </div>
         </footer>
 
-        {/* Secret Admin PIN Modal (Code: 3885) */}
+        {/* Secret Admin PIN Modal (Code: 3888) */}
         {showPinModal && (
           <div
             className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"

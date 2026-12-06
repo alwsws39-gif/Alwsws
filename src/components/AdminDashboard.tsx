@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   deleteDoc,
   deleteField,
@@ -15,23 +14,17 @@ import {
   ImagePlus,
   Inbox,
   Lock,
-  LogIn,
-  LogOut,
   Newspaper,
   Pin,
   Plus,
   RotateCcw,
   Search,
-  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
 import type { MergedTreeState } from '../data/treeStore';
 import {
-  ADMIN_EMAIL,
-  auth,
   db,
-  googleProvider,
   handleFirestoreError,
   OperationType,
 } from '../firebase';
@@ -54,9 +47,9 @@ import {
 
 export type AdminSection = 'submissions' | 'news' | 'tree';
 
+const ADMIN_ACTOR_ID = 'pin_admin';
+
 interface AdminDashboardProps {
-  user: User | null;
-  isAdmin: boolean;
   tree: MergedTreeState;
   patches: TreePatch[];
   newsList: FamilyNews[];
@@ -74,8 +67,6 @@ const PRESET_IMAGES: Array<{ label: string; url: string }> = [
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
-  user,
-  isAdmin,
   tree,
   patches,
   newsList,
@@ -86,7 +77,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onLockAdmin,
 }) => {
   const [section, setSection] = useState<AdminSection>(initialSection);
-  const [authBusy, setAuthBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Submissions filter + note
@@ -145,22 +135,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const notify = (type: 'ok' | 'err', text: string) => {
     setFeedback({ type, text });
-  };
-
-  const handleLogin = async () => {
-    setAuthBusy(true);
-    setFeedback(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'تعذر تسجيل الدخول.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    await signOut(auth);
   };
 
   const pendingCount = useMemo(
@@ -224,91 +198,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return map;
   }, [patches]);
 
-  /* ---------------- Auth Guard UI ---------------- */
-  if (!user) {
-    return (
-      <section className="max-w-xl mx-auto px-4 sm:px-8 py-16">
-        <div className="bg-white border border-[#E5DEC9] rounded-xl p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-xl bg-[#1B4D3E]/10 text-[#1B4D3E] flex items-center justify-center mx-auto">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div className="space-y-2">
-            <h1 className="font-display text-3xl font-bold text-[#1C1917]">
-              لوحة تحكم الإدارة
-            </h1>
-            <p className="text-sm text-[#57534E] leading-relaxed">
-              تسجيل الدخول مخصص لمدير الموقع فقط لإدارة الشجرة، نشر الأخبار والمواعيد، وقبول أو رفض الطلبات الواردة من أفراد العائلة.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleLogin}
-              disabled={authBusy}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#1B4D3E] rounded-lg hover:bg-[#143B2F] disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>{authBusy ? 'جاري التحقق...' : 'تسجيل الدخول بحساب Google'}</span>
-            </button>
-            {onLockAdmin && (
-              <button
-                type="button"
-                onClick={onLockAdmin}
-                className="inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-[#57534E] bg-[#FAF8F4] border border-[#E5DEC9] rounded-lg hover:bg-[#F3EFE7] cursor-pointer"
-              >
-                <Lock className="w-4 h-4" />
-                <span>قفل وإخفاء</span>
-              </button>
-            )}
-          </div>
-          {feedback && (
-            <p className="text-xs text-red-700">{feedback.text}</p>
-          )}
-        </div>
-      </section>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <section className="max-w-xl mx-auto px-4 sm:px-8 py-16">
-        <div className="bg-white border border-[#E5DEC9] rounded-xl p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-xl bg-red-50 text-red-700 flex items-center justify-center mx-auto">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div className="space-y-2">
-            <h1 className="font-display text-2xl font-bold text-[#1C1917]">
-              هذا الحساب غير مصرح له بالإدارة
-            </h1>
-            <p className="text-sm text-[#57534E]">
-              تم تسجيل الدخول بالبريد ({user.email})، بينما التحكم الكامل مقصور على حساب الإدارة ({ADMIN_EMAIL}).
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#1C1917] bg-[#FAF8F4] border border-[#E5DEC9] rounded-lg hover:bg-[#F3EFE7] cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>تسجيل الخروج</span>
-            </button>
-            {onLockAdmin && (
-              <button
-                type="button"
-                onClick={onLockAdmin}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#57534E] bg-white border border-[#E5DEC9] rounded-lg hover:bg-[#F3EFE7] cursor-pointer"
-              >
-                <Lock className="w-4 h-4" />
-                <span>قفل وإخفاء</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   /* ---------------- Moderation Handlers ---------------- */
   const handleApproveSubmission = async (sub: Submission) => {
     setModeratingId(sub.id);
@@ -330,7 +219,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           action: 'upsert',
           name: cleanName.slice(0, 100),
           parentId: targetParentId,
-          updatedBy: user.uid,
+          updatedBy: ADMIN_ACTOR_ID,
           updatedAt: serverTimestamp(),
         };
         if (sub.details.trim()) {
@@ -353,7 +242,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           category: sub.newsCategory || 'general',
           content: sub.details.trim().slice(0, 5000),
           isPinned: false,
-          authorUid: user.uid,
+          authorUid: ADMIN_ACTOR_ID,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
@@ -369,7 +258,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       const modPayload: Record<string, unknown> = {
         status: 'approved',
-        reviewedBy: user.uid,
+        reviewedBy: ADMIN_ACTOR_ID,
         reviewedAt: serverTimestamp(),
       };
       const note = (adminNotes[sub.id] || '').trim();
@@ -398,7 +287,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     try {
       const modPayload: Record<string, unknown> = {
         status: 'rejected',
-        reviewedBy: user.uid,
+        reviewedBy: ADMIN_ACTOR_ID,
         reviewedAt: serverTimestamp(),
       };
       const note = (adminNotes[sub.id] || '').trim();
@@ -498,7 +387,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           category: newsCategory,
           content: newsContent.trim().slice(0, 5000),
           isPinned: newsPinned,
-          authorUid: user.uid,
+          authorUid: ADMIN_ACTOR_ID,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
@@ -587,7 +476,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         action: 'upsert',
         name: cleanName.slice(0, 100),
         parentId: targetParentId,
-        updatedBy: user.uid,
+        updatedBy: ADMIN_ACTOR_ID,
         updatedAt: serverTimestamp(),
       };
 
@@ -624,7 +513,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         action: 'delete',
         name: member.name.slice(0, 100),
         parentId: member.parentId || '',
-        updatedBy: user.uid,
+        updatedBy: ADMIN_ACTOR_ID,
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'treePatches', member.id), payload).catch((err) =>
@@ -653,7 +542,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E5DEC9]">
         <div>
           <p className="text-xs font-medium text-[#9A6B2F]">
-            إدارة العائلة · {user.email}
+            إدارة ملتقى قبيلة الوساوسة · لوحة التحكم
           </p>
           <h1 className="font-display text-3xl font-bold text-[#1C1917]">
             لوحة تحكم الشجرة والأخبار والطلبات
@@ -671,14 +560,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <span>قفل وإخفاء اللوحة</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#1C1917] bg-white border border-[#E5DEC9] rounded-lg hover:bg-[#F3EFE7] cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 text-[#78716C]" />
-            <span>تسجيل الخروج</span>
-          </button>
         </div>
       </div>
 
@@ -748,7 +629,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <h2 className="font-display text-2xl font-bold text-[#1C1917]">
-              طلبات أفراد العائلة
+              طلبات أفراد القبيلة
             </h2>
             <div className="flex items-center gap-2">
               <button

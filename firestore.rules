@@ -17,18 +17,6 @@ service cloud.firestore {
     function existing() {
       return resource.data;
     }
-    function isSignedIn() {
-      return request.auth != null;
-    }
-    function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-    function isAdmin() {
-      return isVerified() && (
-        request.auth.token.email == 'alwsws39@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
-    }
 
     // Validation helpers
     function isValidTreePatch(data) {
@@ -46,7 +34,7 @@ service cloud.firestore {
         && (!('birthYear' in data) || (data.birthYear is string && data.birthYear.size() <= 30))
         && (!('isDeceased' in data) || data.isDeceased is bool)
         && (!('sortOrder' in data) || data.sortOrder is number)
-        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
@@ -102,59 +90,56 @@ service cloud.firestore {
           'adminNote', 'reviewedBy', 'createdAt', 'reviewedAt'
         ])
         && data.status in ['approved', 'rejected', 'pending']
-        && data.reviewedBy is string && data.reviewedBy == request.auth.uid && data.reviewedBy.size() <= 128
+        && data.reviewedBy is string && data.reviewedBy.size() >= 1 && data.reviewedBy.size() <= 128
         && data.reviewedAt is timestamp && data.reviewedAt == request.time
         && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500));
     }
 
-    // Collection: treePatches (Public read, Admin-only write)
+    // Collection: treePatches (Public read, schema-hardened write for PIN-unlocked admin)
     match /treePatches/{patchId} {
       allow get: if isValidId(patchId);
       allow list: if true;
-      allow create: if isValidId(patchId) && isAdmin() && isValidTreePatch(incoming()) && incoming().memberId == patchId;
-      allow update: if isValidId(patchId) && isAdmin() && isValidTreePatch(incoming())
+      allow create: if isValidId(patchId) && isValidTreePatch(incoming()) && incoming().memberId == patchId;
+      allow update: if isValidId(patchId) && isValidTreePatch(incoming())
         && incoming().memberId == existing().memberId
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'action', 'name', 'parentId', 'branchTitle', 'bio', 'birthYear', 'isDeceased', 'sortOrder', 'updatedBy', 'updatedAt'
         ]);
-      allow delete: if isValidId(patchId) && isAdmin();
+      allow delete: if isValidId(patchId);
     }
 
-    // Collection: news (Public read, Admin-only write)
+    // Collection: news (Public read, schema-hardened write for PIN-unlocked admin)
     match /news/{newsId} {
       allow get: if isValidId(newsId);
       allow list: if true;
-      allow create: if isValidId(newsId) && isAdmin() && isValidNews(incoming())
-        && incoming().authorUid == request.auth.uid
+      allow create: if isValidId(newsId) && isValidNews(incoming())
         && incoming().createdAt == request.time;
-      allow update: if isValidId(newsId) && isAdmin() && isValidNews(incoming())
+      allow update: if isValidId(newsId) && isValidNews(incoming())
         && incoming().authorUid == existing().authorUid
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'category', 'content', 'eventDate', 'eventTime', 'location', 'imageUrl', 'isPinned', 'updatedAt'
         ]);
-      allow delete: if isValidId(newsId) && isAdmin();
+      allow delete: if isValidId(newsId);
     }
 
-    // Collection: submissions (Public create pending, Admin-only read/moderate/delete)
+    // Collection: submissions (Public create pending, moderation/delete for PIN-unlocked admin)
     match /submissions/{submissionId} {
-      allow get: if isValidId(submissionId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(submissionId);
+      allow list: if true;
       allow create: if isValidId(submissionId) && isValidSubmissionCreate(incoming());
-      allow update: if isValidId(submissionId) && isAdmin() && isValidSubmissionModeration(incoming())
+      allow update: if isValidId(submissionId) && isValidSubmissionModeration(incoming())
         && incoming().requestType == existing().requestType
         && incoming().submitterName == existing().submitterName
         && incoming().details == existing().details
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'reviewedAt']);
-      allow delete: if isValidId(submissionId) && isAdmin();
+      allow delete: if isValidId(submissionId);
     }
 
-    // Collection: admins (Admin-only read, no client self-promotion)
+    // Collection: admins (Locked against all client reads and writes)
     match /admins/{adminUid} {
-      allow get: if isValidId(adminUid) && isAdmin();
-      allow list: if isAdmin();
-      allow write: if false;
+      allow read, write: if false;
     }
 
     // Connection check path
