@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Calendar,
   Clock,
+  GitBranch,
   MapPin,
   Newspaper,
   Pin,
@@ -21,6 +22,7 @@ interface NewsPageProps {
   newsList: FamilyNews[];
   loading: boolean;
   isAdmin: boolean;
+  onOpenTree?: () => void;
   onOpenSubmitNews: () => void;
   onOpenAdminNews: () => void;
 }
@@ -29,6 +31,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   newsList,
   loading,
   isAdmin,
+  onOpenTree,
   onOpenSubmitNews,
   onOpenAdminNews,
 }) => {
@@ -65,10 +68,20 @@ export const NewsPage: React.FC<NewsPageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onOpenTree && (
+            <button
+              type="button"
+              onClick={onOpenTree}
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-semibold text-[#1B4D3E] bg-[#F3EFE7] border border-[#9A6B2F]/45 rounded-lg hover:bg-[#EAE3D5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <GitBranch className="w-4 h-4 text-[#9A6B2F]" />
+              <span>الانتقال إلى شجرة العائلة</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenSubmitNews}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-white bg-[#1B4D3E] rounded-lg hover:bg-[#143B2F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-medium text-white bg-[#1B4D3E] rounded-lg hover:bg-[#143B2F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Send className="w-4 h-4" />
             <span>إرسال خبر أو مناسبة للإدارة</span>
@@ -77,7 +90,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             <button
               type="button"
               onClick={onOpenAdminNews}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-[#1C1917] bg-white border border-[#E5DEC9] rounded-lg hover:bg-[#F3EFE7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-medium text-[#1C1917] bg-white border border-[#E5DEC9] rounded-lg hover:bg-[#F3EFE7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Settings className="w-4 h-4 text-[#9A6B2F]" />
               <span>إدارة ونشر الأخبار</span>
@@ -125,6 +138,16 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {onOpenTree && (
+              <button
+                type="button"
+                onClick={onOpenTree}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#1B4D3E] bg-[#F3EFE7] border border-[#9A6B2F]/45 rounded-lg hover:bg-[#EAE3D5] transition-colors cursor-pointer"
+              >
+                <GitBranch className="w-4 h-4 text-[#9A6B2F]" />
+                <span>العودة إلى شجرة العائلة</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenSubmitNews}

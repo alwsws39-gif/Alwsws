@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -8,6 +8,7 @@ import {
   GitBranch,
   Layers,
   Minus,
+  Newspaper,
   Plus,
   RotateCcw,
   Search,
@@ -22,6 +23,8 @@ import { getLineageChain, normalizeArabic } from '../utils/arabic';
 interface FamilyTreeViewProps {
   tree: MergedTreeState;
   isAdmin: boolean;
+  newsCount?: number;
+  onOpenNews?: () => void;
   onRequestAddPerson: (parentMember: TreeMember) => void;
   onAdminEditMember?: (member: TreeMember) => void;
   onAdminAddChild?: (parentMember: TreeMember) => void;
@@ -148,6 +151,8 @@ TreeSearchBox.displayName = 'TreeSearchBox';
 export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
   tree,
   isAdmin,
+  newsCount,
+  onOpenNews,
   onRequestAddPerson,
   onAdminEditMember,
   onAdminAddChild,
@@ -159,11 +164,22 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
   const [viewMode, setViewMode] = useState<'diagram' | 'outline'>('diagram');
   const [zoom, setZoom] = useState(1);
   const [showPdfModal, setShowPdfModal] = useState(false);
+  const [trackSignal, setTrackSignal] = useState(0);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const sizerRef = useRef<HTMLDivElement | null>(null);
+  const treeContentRef = useRef<HTMLDivElement | null>(null);
   const inspectorRef = useRef<HTMLElement | null>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+
+  const pendingTrackRef = useRef<{ memberId: string; behavior: ScrollBehavior } | null>(null);
+  const pendingPinchAnchorRef = useRef<{
+    localX: number;
+    localY: number;
+    midX: number;
+    midY: number;
+  } | null>(null);
 
   const pinchState = useRef<{
     active: boolean;
@@ -196,53 +212,56 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
   const selectedMember = tree.memberMap.get(selectedId) || tree.roots[0];
 
   const scrollToMember = useCallback(
-    (memberId: string, behavior: ScrollBehavior = 'smooth', balanceBranches = true) => {
-      const runScroll = () => {
-        const container = viewportRef.current;
-        if (!container) return;
-        const safeId = memberId.replace(/"/g, '\\"');
-        const btn = container.querySelector<HTMLElement>(`[data-member-id="${safeId}"]`);
-        if (!btn) return;
+    (memberId: string, behavior: ScrollBehavior = 'smooth') => {
+      const container = viewportRef.current;
+      if (!container) return;
+      const safeId = memberId.replace(/"/g, '\\"');
+      const btn = container.querySelector<HTMLElement>(`[data-member-id="${safeId}"]`);
+      if (!btn) return;
 
-        if (viewMode === 'outline') {
-          btn.scrollIntoView({ behavior, block: 'center', inline: 'nearest' });
-          return;
-        }
+      if (viewMode === 'outline') {
+        btn.scrollIntoView({ behavior, block: 'center', inline: 'nearest' });
+        return;
+      }
 
-        const subtree = container.querySelector<HTMLElement>(
-          `[data-subtree-id="${safeId}"]`
+      const subtree = container.querySelector<HTMLElement>(
+        `[data-subtree-id="${safeId}"]`
+      );
+      const containerRect = container.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      const subtreeRect = subtree ? subtree.getBoundingClientRect() : btnRect;
+
+      // Always track the clicked name horizontally so zooming in or out never loses it
+      const targetCenterX = btnRect.left + btnRect.width / 2;
+      const viewportCenterX = containerRect.left + containerRect.width / 2;
+      const dx = targetCenterX - viewportCenterX;
+
+      const currentZoom = zoomRef.current;
+      const hasVisibleBranches = subtreeRect.height > btnRect.height + 24 * currentZoom;
+      const desiredTopRatio = hasVisibleBranches ? 0.24 : 0.42;
+      const desiredBtnTop =
+        containerRect.top +
+        Math.max(
+          32,
+          Math.min(containerRect.height * 0.45, containerRect.height * desiredTopRatio)
         );
-        const containerRect = container.getBoundingClientRect();
-        const btnRect = btn.getBoundingClientRect();
-        const subtreeRect = subtree ? subtree.getBoundingClientRect() : btnRect;
+      const dy = btnRect.top - desiredBtnTop;
 
-        const useSubtreeCenter =
-          balanceBranches && subtreeRect.width <= containerRect.width * 1.15;
-        const targetCenterX = useSubtreeCenter
-          ? subtreeRect.left + subtreeRect.width / 2
-          : btnRect.left + btnRect.width / 2;
-        const viewportCenterX = containerRect.left + containerRect.width / 2;
-        const dx = targetCenterX - viewportCenterX;
-
-        const hasVisibleBranches = subtreeRect.height > btnRect.height + 24;
-        const desiredTopRatio = hasVisibleBranches ? 0.22 : 0.42;
-        const desiredBtnTop =
-          containerRect.top +
-          Math.max(36, Math.min(140, containerRect.height * desiredTopRatio));
-        const dy = btnRect.top - desiredBtnTop;
-
-        container.scrollBy({
-          left: dx,
-          top: dy,
-          behavior,
-        });
-      };
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(runScroll);
+      container.scrollTo({
+        left: container.scrollLeft + dx,
+        top: container.scrollTop + dy,
+        behavior,
       });
     },
     [viewMode]
+  );
+
+  const scheduleTrack = useCallback(
+    (memberId: string, behavior: ScrollBehavior = 'smooth') => {
+      pendingTrackRef.current = { memberId, behavior };
+      setTrackSignal((n) => n + 1);
+    },
+    []
   );
 
   const focusMember = useCallback(
@@ -260,9 +279,9 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
         return next;
       });
       setSelectedId(memberId);
-      setTimeout(() => scrollToMember(memberId, 'smooth', true), 70);
+      scheduleTrack(memberId, 'smooth');
     },
-    [tree.memberMap, tree.childrenMap, scrollToMember]
+    [tree.memberMap, tree.childrenMap, scheduleTrack]
   );
 
   const toggleNode = useCallback(
@@ -280,16 +299,16 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
           return next;
         });
       }
-      setTimeout(() => scrollToMember(member.id, 'smooth', true), 70);
+      scheduleTrack(member.id, 'smooth');
     },
-    [tree.childrenMap, scrollToMember]
+    [tree.childrenMap, scheduleTrack]
   );
 
   const resetToFirstGrandfather = () => {
     setExpandedIds(new Set(DEFAULT_EXPANDED));
     setSelectedId('eid');
     setZoom(1);
-    setTimeout(() => scrollToMember('eid', 'smooth'), 60);
+    scheduleTrack('eid', 'smooth');
   };
 
   const expandOneMoreLevel = () => {
@@ -329,7 +348,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
       }
       return next;
     });
-    setTimeout(() => scrollToMember(rootId, 'smooth', true), 70);
+    scheduleTrack(rootId, 'smooth');
   };
 
   const collapseSubtree = (rootId: string) => {
@@ -344,7 +363,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
       }
       return next;
     });
-    setTimeout(() => scrollToMember(rootId, 'smooth', true), 70);
+    scheduleTrack(rootId, 'smooth');
   };
 
   const openBranchFocus = (branchId: string) => {
@@ -354,7 +373,12 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
     for (const k of kids) next.add(k.id);
     setExpandedIds(next);
     setSelectedId(branchId);
-    setTimeout(() => scrollToMember(branchId, 'smooth'), 60);
+    scheduleTrack(branchId, 'smooth');
+  };
+
+  const applyButtonZoom = (delta: number) => {
+    setZoom((z) => Math.min(1.8, Math.max(0.35, Number((z + delta).toFixed(2)))));
+    scheduleTrack(selectedId || 'eid', 'auto');
   };
 
   // Mouse-only drag-to-pan so mobile touch scrolling stays native and smooth
@@ -430,27 +454,23 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
       const prevZoom = pinchState.current.lastAppliedZoom;
       if (Math.abs(nextZoom - prevZoom) < 0.004) return;
 
-      const rect = container.getBoundingClientRect();
-      const midX = (t0.clientX + t1.clientX) / 2 - rect.left;
-      const midY = (t0.clientY + t1.clientY) / 2 - rect.top;
-      const ratio = nextZoom / prevZoom;
-      const prevScrollLeft = container.scrollLeft;
-      const prevScrollTop = container.scrollTop;
+      const treeContent = treeContentRef.current;
+      if (treeContent) {
+        const containerRect = container.getBoundingClientRect();
+        const treeRect = treeContent.getBoundingClientRect();
+        const clientMidX = (t0.clientX + t1.clientX) / 2;
+        const clientMidY = (t0.clientY + t1.clientY) / 2;
+        pendingPinchAnchorRef.current = {
+          localX: (clientMidX - treeRect.left) / prevZoom,
+          localY: (clientMidY - treeRect.top) / prevZoom,
+          midX: clientMidX - containerRect.left,
+          midY: clientMidY - containerRect.top,
+        };
+      }
 
       pinchState.current.lastAppliedZoom = nextZoom;
       zoomRef.current = nextZoom;
       setZoom(nextZoom);
-
-      requestAnimationFrame(() => {
-        if (prevScrollLeft <= 0) {
-          const rightOffset = rect.width - midX;
-          const distFromRight = rightOffset - prevScrollLeft;
-          container.scrollLeft = rightOffset - distFromRight * ratio;
-        } else {
-          container.scrollLeft = (prevScrollLeft + midX) * ratio - midX;
-        }
-        container.scrollTop = (prevScrollTop + midY) * ratio - midY;
-      });
     };
 
     const onTouchEnd = (e: TouchEvent) => {
@@ -472,10 +492,48 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
     };
   }, [viewMode]);
 
-  // Center diagram on root cleanly on view mode switch
+  // Keep scaled tree sizer synced & execute member tracking reliably at ANY zoom level
+  useLayoutEffect(() => {
+    if (viewMode === 'diagram') {
+      const sizer = sizerRef.current;
+      const content = treeContentRef.current;
+      const container = viewportRef.current;
+      if (sizer && content) {
+        const natW = content.offsetWidth;
+        const natH = content.offsetHeight;
+        sizer.style.width = `${Math.ceil(natW * zoom)}px`;
+        sizer.style.height = `${Math.ceil(natH * zoom)}px`;
+
+        if (pendingPinchAnchorRef.current && container) {
+          const { localX, localY, midX, midY } = pendingPinchAnchorRef.current;
+          pendingPinchAnchorRef.current = null;
+          const containerRect = container.getBoundingClientRect();
+          const treeRect = content.getBoundingClientRect();
+          const curVisX = treeRect.left + localX * zoom;
+          const curVisY = treeRect.top + localY * zoom;
+          container.scrollLeft += curVisX - (containerRect.left + midX);
+          container.scrollTop += curVisY - (containerRect.top + midY);
+        }
+      }
+    }
+
+    const pending = pendingTrackRef.current;
+    if (pending) {
+      pendingTrackRef.current = null;
+      if (pending.behavior === 'auto') {
+        scrollToMember(pending.memberId, 'auto');
+      } else {
+        requestAnimationFrame(() => {
+          scrollToMember(pending.memberId, 'smooth');
+        });
+      }
+    }
+  }, [expandedIds, selectedId, zoom, viewMode, tree, trackSignal, scrollToMember]);
+
+  // Center diagram on selected member cleanly on view mode switch
   useEffect(() => {
     if (viewMode === 'diagram') {
-      setTimeout(() => scrollToMember(selectedId || 'eid', 'auto'), 40);
+      scheduleTrack(selectedId || 'eid', 'auto');
     }
   }, [viewMode]);
 
@@ -508,6 +566,21 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenNews && (
+            <button
+              type="button"
+              onClick={onOpenNews}
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-semibold text-[#1B4D3E] bg-[#F3EFE7] border border-[#9A6B2F]/45 rounded-lg hover:bg-[#EAE3D5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Newspaper className="w-4 h-4 text-[#9A6B2F]" />
+              <span>الانتقال إلى أخبار العائلة</span>
+              {typeof newsCount === 'number' && newsCount > 0 && (
+                <span className="px-1.5 py-0.5 text-[11px] font-bold bg-[#1B4D3E] text-white rounded tabular-nums">
+                  {newsCount}
+                </span>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowPdfModal(true)}
@@ -623,7 +696,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => scrollToMember(selectedId || 'eid', 'smooth', true)}
+                  onClick={() => scheduleTrack(selectedId || 'eid', 'smooth')}
                   aria-label="توسيط الشجرة على المختار"
                   title="توسيط على الاسم المختار"
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E5DEC9] bg-white hover:bg-[#F3EFE7] text-xs text-[#1B4D3E] font-medium cursor-pointer"
@@ -633,7 +706,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.1).toFixed(2))))}
+                  onClick={() => applyButtonZoom(-0.1)}
                   aria-label="تصغير"
                   className="p-1.5 rounded-md border border-[#E5DEC9] bg-white hover:bg-[#F3EFE7] text-[#1C1917] cursor-pointer"
                 >
@@ -644,7 +717,7 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.1).toFixed(2))))}
+                  onClick={() => applyButtonZoom(0.1)}
                   aria-label="تكبير"
                   className="p-1.5 rounded-md border border-[#E5DEC9] bg-white hover:bg-[#F3EFE7] text-[#1C1917] cursor-pointer"
                 >
@@ -657,27 +730,35 @@ export const FamilyTreeView: React.FC<FamilyTreeViewProps> = ({
           {viewMode === 'diagram' ? (
             <div
               ref={viewportRef}
+              dir="ltr"
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerLeave={handlePointerUp}
               className="tree-scroll overflow-auto touch-pan-x touch-pan-y min-h-[520px] max-h-[74vh] bg-[#FAF8F4]/70 md:cursor-grab md:active:cursor-grabbing"
             >
-              <div className="w-max min-w-full px-6 sm:px-10 py-8">
-                <div
-                  style={{ zoom }}
-                  className="w-fit mx-auto flex flex-col items-center gap-6 pb-8"
-                >
-                  {tree.roots.map((root) => (
-                    <DiagramNode
-                      key={root.id}
-                      member={root}
-                      childrenMap={tree.childrenMap}
-                      expandedIds={expandedIds}
-                      selectedId={selectedId}
-                      onToggle={toggleNode}
-                    />
-                  ))}
+              <div className="min-w-full min-h-full w-max flex items-start justify-center">
+                <div ref={sizerRef} className="relative shrink-0">
+                  <div
+                    ref={treeContentRef}
+                    dir="rtl"
+                    style={{
+                      transform: `scale(${zoom})`,
+                      transformOrigin: 'top left',
+                    }}
+                    className="absolute top-0 left-0 w-max flex flex-col items-center gap-6 px-6 sm:px-10 pt-8 pb-12"
+                  >
+                    {tree.roots.map((root) => (
+                      <DiagramNode
+                        key={root.id}
+                        member={root}
+                        childrenMap={tree.childrenMap}
+                        expandedIds={expandedIds}
+                        selectedId={selectedId}
+                        onToggle={toggleNode}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>

@@ -98,6 +98,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showPinModal]);
 
+  // Scroll to top cleanly when switching main sections
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab]);
+
   // Public real-time listeners: treePatches + news
   useEffect(() => {
     const unsubPatches = onSnapshot(
@@ -241,7 +246,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#FAF8F4] text-[#1C1917]">
+      <div className="min-h-screen flex flex-col bg-[#FAF8F4] text-[#1C1917] pb-20 sm:pb-0">
         {/* Top Fixed Header with Author Box + Navigation Bar */}
         <header className="sticky top-0 z-40 bg-[#FAF8F4] border-b border-[#E5DEC9]">
           <div className="bg-[#F3EFE7] border-b border-[#E5DEC9] py-1.5">
@@ -252,7 +257,7 @@ export default function App() {
               </div>
             </div>
           </div>
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3 sm:gap-8">
             {/* Zone 1: Brand Wordmark */}
             <button
               type="button"
@@ -262,52 +267,80 @@ export default function App() {
               <span className="w-8 h-8 rounded-lg bg-[#1B4D3E] text-white flex items-center justify-center shrink-0">
                 <TreePine className="w-4 h-4" />
               </span>
-              <span className="font-display text-xl sm:text-2xl font-bold text-[#1C1917]">
+              <span className="font-display text-lg sm:text-2xl font-bold text-[#1C1917]">
                 ملتقى قبيلة الوساوسة
               </span>
             </button>
 
-            {/* Zone 2: Primary Public Navigation Links */}
+            {/* Mobile Quick Action: Clear direct switch between Family Tree & News */}
+            <div className="flex sm:hidden items-center gap-2 shrink-0">
+              {activeTab === 'tree' ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('news')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#1B4D3E] rounded-lg hover:bg-[#143B2F] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                >
+                  <Newspaper className="w-4 h-4" />
+                  <span>الأخبار</span>
+                  {newsList.length > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-bold bg-white/20 rounded text-white tabular-nums">
+                      {newsList.length}
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('tree')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#1B4D3E] rounded-lg hover:bg-[#143B2F] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                >
+                  <GitBranch className="w-4 h-4" />
+                  <span>شجرة العائلة</span>
+                </button>
+              )}
+            </div>
+
+            {/* Zone 2: Primary Public Navigation Links (Tablet & Desktop) */}
             <nav
               aria-label="التنقل الرئيسي"
-              className="flex items-center gap-1 sm:gap-2 overflow-x-auto"
+              className="hidden sm:flex items-center gap-2 overflow-x-auto"
             >
               <button
                 type="button"
                 onClick={() => setActiveTab('tree')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'tree'
                     ? 'bg-[#1B4D3E]/10 text-[#1B4D3E] font-semibold'
                     : 'text-[#57534E] hover:text-[#1C1917] hover:bg-[#F3EFE7]'
                 }`}
               >
-                <GitBranch className="w-4 h-4 hidden sm:inline" />
+                <GitBranch className="w-4 h-4" />
                 <span>شجرة العائلة</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('news')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'news'
                     ? 'bg-[#1B4D3E]/10 text-[#1B4D3E] font-semibold'
                     : 'text-[#57534E] hover:text-[#1C1917] hover:bg-[#F3EFE7]'
                 }`}
               >
-                <Newspaper className="w-4 h-4 hidden sm:inline" />
+                <Newspaper className="w-4 h-4" />
                 <span>أخبار العائلة</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('submit')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'submit'
                     ? 'bg-[#1B4D3E]/10 text-[#1B4D3E] font-semibold'
                     : 'text-[#57534E] hover:text-[#1C1917] hover:bg-[#F3EFE7]'
                 }`}
               >
-                <Inbox className="w-4 h-4 hidden sm:inline" />
+                <Inbox className="w-4 h-4" />
                 <span>إرسال طلب</span>
               </button>
             </nav>
@@ -317,7 +350,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('admin')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'admin'
                     ? 'bg-[#1B4D3E] text-white'
                     : 'bg-white text-[#1C1917] border border-[#E5DEC9] hover:bg-[#F3EFE7]'
@@ -343,6 +376,8 @@ export default function App() {
             <FamilyTreeView
               tree={mergedTree}
               isAdmin={isPinUnlocked}
+              newsCount={newsList.length}
+              onOpenNews={() => setActiveTab('news')}
               onRequestAddPerson={openSubmitForPerson}
               onAdminEditMember={openAdminEditMember}
               onAdminAddChild={openAdminAddChild}
@@ -354,6 +389,7 @@ export default function App() {
               newsList={newsList}
               loading={newsLoading}
               isAdmin={isPinUnlocked}
+              onOpenTree={() => setActiveTab('tree')}
               onOpenSubmitNews={openSubmitForNews}
               onOpenAdminNews={openAdminForNews}
             />
@@ -418,6 +454,82 @@ export default function App() {
             </div>
           </div>
         </footer>
+
+        {/* Mobile Sticky Bottom Navigation Bar */}
+        <nav
+          aria-label="تنقل الجوال"
+          className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-[#E5DEC9] shadow-[0_-4px_16px_rgba(28,25,23,0.06)]"
+        >
+          <div className={`grid ${isPinUnlocked ? 'grid-cols-4' : 'grid-cols-3'} max-w-lg mx-auto`}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('tree')}
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 min-h-[58px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                activeTab === 'tree'
+                  ? 'text-[#1B4D3E] bg-[#1B4D3E]/8'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
+              }`}
+            >
+              <GitBranch className="w-5 h-5" />
+              <span>شجرة العائلة</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('news')}
+              className={`relative flex flex-col items-center justify-center gap-1 py-2.5 min-h-[58px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                activeTab === 'news'
+                  ? 'text-[#1B4D3E] bg-[#1B4D3E]/8'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
+              }`}
+            >
+              <span className="relative inline-flex">
+                <Newspaper className="w-5 h-5" />
+                {newsList.length > 0 && (
+                  <span className="absolute -top-1.5 -left-2.5 px-1 min-w-[16px] h-4 rounded bg-[#9A6B2F] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {newsList.length}
+                  </span>
+                )}
+              </span>
+              <span>أخبار العائلة</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('submit')}
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 min-h-[58px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                activeTab === 'submit'
+                  ? 'text-[#1B4D3E] bg-[#1B4D3E]/8'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
+              }`}
+            >
+              <Inbox className="w-5 h-5" />
+              <span>إرسال طلب</span>
+            </button>
+
+            {isPinUnlocked && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('admin')}
+                className={`relative flex flex-col items-center justify-center gap-1 py-2.5 min-h-[58px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                  activeTab === 'admin'
+                    ? 'text-[#1B4D3E] bg-[#1B4D3E]/8'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
+                }`}
+              >
+                <span className="relative inline-flex">
+                  <Settings className="w-5 h-5 text-[#9A6B2F]" />
+                  {pendingSubmissionsCount > 0 && (
+                    <span className="absolute -top-1.5 -left-2.5 px-1 min-w-[16px] h-4 rounded bg-[#1B4D3E] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      {pendingSubmissionsCount}
+                    </span>
+                  )}
+                </span>
+                <span>الإدارة</span>
+              </button>
+            )}
+          </div>
+        </nav>
 
         {/* Secret Admin PIN Modal (Code: 3888) */}
         {showPinModal && (
